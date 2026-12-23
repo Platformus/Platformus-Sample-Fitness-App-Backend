@@ -1,0 +1,44 @@
+﻿@* The next sessions of the schedule (in the time zone of the browser): the activity, the trainer and the duration, *@
+@* the time, and the booked places.                                                                                 *@
+@using Platformus.Core.Admin.HomePageWidgets
+@inherits HomePageWidgetBase
+@inject IApiClient1K<int, Session, SessionFilter> SessionApiClient
+@if (!IsHidden)
+{
+  <ListCard Title="Upcoming sessions" Icon="calendar-event" ViewAllUrl="/sessions" IsLoaded="IsLoaded" IsEmpty="!Sessions.Any()">
+    @foreach (Session session in Sessions)
+    {
+      <ListItem Url="@($"/sessions/{session.Id}")" Title="@session.Activity?.Localized().Name" Text="@($"{session.Trainer?.Localized().Name ?? "No trainer"} · {session.Duration} min")">
+        <Aside>
+          @session.Starts.ToLocalTime().ToString("ddd, d MMM, HH:mm")
+          <span class="badge ms-2 @(session.BookingCount >= session.Capacity ? "text-bg-danger" : "text-bg-secondary")">@session.BookingCount / @session.Capacity</span>
+        </Aside>
+      </ListItem>
+    }
+  </ListCard>
+}
+
+@code {
+  private IEnumerable<Session> Sessions { get; set; } = [];
+
+  /// <inheritdoc/>
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    if (!await this.IsAuthorizedAsync(Permissions.ContentView))
+    {
+      this.IsHidden = true;
+      return;
+    }
+
+    this.Sessions = await this.SessionApiClient.GetAllAsync(
+      new SessionFilter { Starts = new DateTimeFilter { From = DateTime.UtcNow } },
+      "starts",
+      limit: 10,
+      inclusions: [
+        new InclusionBuilder<Session>().Add(s => s.Activity).ThenAdd(a => a.LocalizedActivities).Build(),
+        new InclusionBuilder<Session>().Add(s => s.Trainer).ThenAdd(t => t!.LocalizedTrainers).Build()
+      ],
+      cancellationToken: cancellationToken
+    ) ?? Enumerable.Empty<Session>();
+  }
+}

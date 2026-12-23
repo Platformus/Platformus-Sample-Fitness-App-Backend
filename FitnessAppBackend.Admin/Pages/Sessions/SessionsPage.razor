@@ -1,0 +1,100 @@
+﻿@* The sessions of the schedule by their times (in the time zone of the browser): the activity, the trainer, and the *@
+@* booked places. They can be filtered by the dates, the activity, and the trainer. The bookings of a session are on  *@
+@* its page.                                                                                                          *@
+@inherits ListPageBase<int, Session, SessionFilter>
+@attribute [Authorize(Policy = Permissions.ContentView)]
+@page "/sessions"
+@inject IApiClient1K<int, Activity, ActivityFilter> ActivityApiClient
+@inject IApiClient1K<int, Trainer, TrainerFilter> TrainerApiClient
+
+<PageTitle>Sessions</PageTitle>
+
+<Heading Text="Sessions">
+  <ContextActions>
+    <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+      <CreateActionButton Text="Create session" Url="/sessions/create" />
+    </AuthorizeView>
+  </ContextActions>
+</Heading>
+<Filter>
+  <DateRangeFilter Label="Date" FilteringPropertyPath="starts" />
+  <SelectFilter TValue="int?" Label="Activity" FilteringPropertyPath="activity.id">
+    @foreach (Activity activity in Activities)
+    {
+      <SelectOption Value="@activity.Id" Text="@activity.Localized().Name" />
+    }
+  </SelectFilter>
+  <SelectFilter TValue="int?" Label="Trainer" FilteringPropertyPath="trainer.id">
+    @foreach (Trainer trainer in Trainers)
+    {
+      <SelectOption Value="@trainer.Id" Text="@trainer.Localized().Name" />
+    }
+  </SelectFilter>
+</Filter>
+<LoadingContent IsLoaded="IsLoaded">
+  <Table TItem="Session" IsSelectable="CanManage" Items="Sessions" Sort="starts" OnRowClick="OnRowClick">
+    <TableColumns>
+      <TableColumn Title="Starts" SortingPropertyPath="starts">
+        <CellTemplate>
+          <span class="@(context.Starts < DateTime.UtcNow ? "text-body-secondary" : null)">@context.Starts.ToLocalTime().ToString("ddd, d MMM, HH:mm")</span>
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Activity">
+        <CellTemplate>
+          <span class="d-inline-block me-2 rounded-circle" style="width: 0.75rem; height: 0.75rem; background-color: @context.Activity?.Color;"></span>@context.Activity?.Localized().Name
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Trainer">
+        <CellTemplate>
+          @context.Trainer?.Localized().Name
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Duration, min">
+        <CellTemplate>
+          @context.Duration
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Booked">
+        <CellTemplate>
+          <span class="badge @(context.BookingCount >= context.Capacity ? "text-bg-danger" : "text-bg-secondary")">@context.BookingCount / @context.Capacity</span>
+        </CellTemplate>
+      </TableColumn>
+      <ButtonsTableColumn>
+        <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+          <EditActionButton Size="ButtonSize.Small" IsIconOnly="true" Url="@($"/sessions/{context.Id}/edit")" />
+          <DeleteActionButton Size="ButtonSize.Small" IsIconOnly="true" OnClick="() => DeleteAsync(context.Id)" />
+        </AuthorizeView>
+      </ButtonsTableColumn>
+    </TableColumns>
+    <BulkActions Context="selectedItems">
+      <DeleteActionButton Size="ButtonSize.Small" OnClick="() => DeleteAsync(selectedItems, i => i.Id)" />
+    </BulkActions>
+  </Table>
+</LoadingContent>
+
+<ConfirmDialog @ref="Dialog" />
+
+@code {
+  private bool CanManage { get; set; }
+  private IEnumerable<Activity> Activities { get; set; } = [];
+  private IEnumerable<Trainer> Trainers { get; set; } = [];
+  private IPagedEnumerable<Session>? Sessions { get; set; }
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    this.CanManage = await this.IsAuthorizedAsync(Permissions.ContentManage);
+    this.Activities = await this.ActivityApiClient.GetAllAsync(sort: "position", limit: 1000, inclusions: [new InclusionBuilder<Activity>().Add(a => a.LocalizedActivities).Build()], cancellationToken: cancellationToken) ?? Enumerable.Empty<Activity>();
+    this.Trainers = await this.TrainerApiClient.GetAllAsync(sort: "position", limit: 1000, inclusions: [new InclusionBuilder<Trainer>().Add(t => t.LocalizedTrainers).Build()], cancellationToken: cancellationToken) ?? Enumerable.Empty<Trainer>();
+    this.Sessions = await this.ApiClient.GetAllAsync(
+      this.FilterMapper.Map<SessionFilter>(), this.Sort ?? "starts", this.Offset, this.Limit,
+      [new InclusionBuilder<Session>().Add(s => s.Activity).ThenAdd(a => a.LocalizedActivities).Build(),
+      new InclusionBuilder<Session>().Add(s => s.Trainer).ThenAdd(t => t!.LocalizedTrainers).Build()],
+      cancellationToken
+    );
+  }
+
+  private void OnRowClick(Session session)
+  {
+    this.NavigationManager.NavigateToAdmin($"/sessions/{session.Id}");
+  }
+}

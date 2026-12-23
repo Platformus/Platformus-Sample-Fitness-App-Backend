@@ -1,0 +1,2 @@
+﻿Platformus Sample Fitness App Backend
+Copyright © 2015-2026 Dmitry Sikorsky

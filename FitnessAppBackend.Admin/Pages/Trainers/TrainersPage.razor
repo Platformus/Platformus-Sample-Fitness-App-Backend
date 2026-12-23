@@ -1,0 +1,70 @@
+﻿@* The trainers by their positions, with the photos. *@
+@inherits ListPageBase<int, Trainer, TrainerFilter>
+@attribute [Authorize(Policy = Permissions.ContentView)]
+@page "/trainers"
+
+<PageTitle>Trainers</PageTitle>
+
+<Heading Text="Trainers">
+  <ContextActions>
+    <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+      <CreateActionButton Text="Create trainer" Url="/trainers/create" />
+    </AuthorizeView>
+  </ContextActions>
+</Heading>
+<LoadingContent IsLoaded="IsLoaded">
+  <Table TItem="Trainer" IsSelectable="CanManage" Items="Trainers" Sort="position" OnRowClick="OnRowClick">
+    <TableColumns>
+      <TableColumn Title="">
+        <CellTemplate>
+          @if (context.Photo != null)
+          {
+            <img class="rounded-circle object-fit-cover" src="@context.Photo.GetImageUrl(80, 80)" alt="" loading="lazy" style="width: 2.5rem; height: 2.5rem;" />
+          }
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Name">
+        <CellTemplate>
+          @context.Localized().Name
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Position" SortingPropertyPath="position">
+        <CellTemplate>
+          @context.Position
+        </CellTemplate>
+      </TableColumn>
+      <ButtonsTableColumn>
+        <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+          <EditActionButton Size="ButtonSize.Small" IsIconOnly="true" Url="@($"/trainers/{context.Id}/edit")" />
+          <DeleteActionButton Size="ButtonSize.Small" IsIconOnly="true" OnClick="() => DeleteAsync(context.Id)" />
+        </AuthorizeView>
+      </ButtonsTableColumn>
+    </TableColumns>
+    <BulkActions Context="selectedItems">
+      <DeleteActionButton Size="ButtonSize.Small" OnClick="() => DeleteAsync(selectedItems, i => i.Id)" />
+    </BulkActions>
+  </Table>
+</LoadingContent>
+
+<ConfirmDialog @ref="Dialog" />
+
+@code {
+  private bool CanManage { get; set; }
+  private IPagedEnumerable<Trainer>? Trainers { get; set; }
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    this.CanManage = await this.IsAuthorizedAsync(Permissions.ContentManage);
+    this.Trainers = await this.ApiClient.GetAllAsync(
+      this.FilterMapper.Map<TrainerFilter>(), this.Sort ?? "position", this.Offset, this.Limit,
+      [new InclusionBuilder<Trainer>().Add(t => t.LocalizedTrainers).Build(),
+      new InclusionBuilder<Trainer>().Add(t => t.Photo).Build()],
+      cancellationToken
+    );
+  }
+
+  private void OnRowClick(Trainer trainer)
+  {
+    this.NavigationManager.NavigateToAdmin($"/trainers/{trainer.Id}/edit");
+  }
+}

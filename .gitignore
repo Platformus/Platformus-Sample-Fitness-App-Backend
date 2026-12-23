@@ -2,4 +2,7 @@
 bin/
 obj/
 *.user
-/src/WebApplication/Properties/PublishProfiles
+/*/files/
+*.db
+*.db-shm
+*.db-wal

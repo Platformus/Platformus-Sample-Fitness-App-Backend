@@ -1,0 +1,7 @@
+﻿<Solution>
+  <Project Path="FitnessAppBackend/FitnessAppBackend.csproj" />
+  <Project Path="FitnessAppBackend.Admin/FitnessAppBackend.Admin.csproj" />
+  <Project Path="FitnessAppBackend.Api.Dto/FitnessAppBackend.Api.Dto.csproj" />
+  <Project Path="FitnessAppBackend.Data.Entities/FitnessAppBackend.Data.Entities.csproj" />
+  <Project Path="FitnessAppBackend.Domain.Models/FitnessAppBackend.Domain.Models.csproj" />
+</Solution>

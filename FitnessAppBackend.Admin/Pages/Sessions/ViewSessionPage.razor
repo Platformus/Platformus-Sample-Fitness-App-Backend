@@ -1,0 +1,104 @@
+﻿@* The session with its bookings: the members who booked the places (they book and cancel in the app). The staff  *@
+@* can cancel a booking here too, e.g. if the member asks by phone.                                                 *@
+@inherits PageBase
+@attribute [Authorize(Policy = Permissions.ContentView)]
+@page "/sessions/{id:int}"
+@inject IApiClient1K<int, Session, SessionFilter> SessionApiClient
+@inject IApiClient1K<int, Booking, BookingFilter> BookingApiClient
+
+<PageTitle>Session</PageTitle>
+
+<Breadcrumb Items="BreadcrumbItems" />
+<Heading Text="@(Session == null ? "Session" : $"{Session.Activity?.Localized().Name}, {Session.Starts.ToLocalTime():ddd, d MMM, HH:mm}")">
+  <ContextActions>
+    <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+      <EditActionButton Url="@($"/sessions/{Id}/edit")" />
+    </AuthorizeView>
+  </ContextActions>
+</Heading>
+<LoadingContent IsLoaded="IsLoaded">
+  @if (Session != null)
+  {
+    <dl>
+      <dt>Trainer</dt>
+      <dd>@(Session.Trainer?.Localized().Name ?? "—")</dd>
+      <dt>Duration</dt>
+      <dd>@Session.Duration min</dd>
+      <dt>Booked</dt>
+      <dd>@Session.BookingCount / @Session.Capacity</dd>
+    </dl>
+    <Heading Level="2" Text="Bookings" />
+    <CompactTable IsEmpty="!Bookings.Any()">
+      <TableHeader>
+        <th>Member</th>
+        <th>Booked</th>
+        <th>&nbsp;</th>
+      </TableHeader>
+      <TableBody>
+        <tbody>
+          @foreach (Booking booking in Bookings)
+          {
+            <tr role="button" @onclick="() => OnBookingRowClick(booking)">
+              <td>@booking.User?.Name</td>
+              <td>@booking.Created.ToLocalTime().ToString("g")</td>
+              <ButtonsTableCell>
+                <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+                  <ActionButton Icon="x-circle" Text="Cancel" Color="ButtonColor.Danger" Size="ButtonSize.Small" IsIconOnly="true" OnClick="() => CancelAsync(booking)" />
+                </AuthorizeView>
+              </ButtonsTableCell>
+            </tr>
+          }
+        </tbody>
+      </TableBody>
+    </CompactTable>
+  }
+</LoadingContent>
+
+<ConfirmDialog @ref="Dialog" />
+
+@code {
+  /// <summary>ID of the session.</summary>
+  [Parameter] public int Id { get; set; }
+
+  private Session? Session { get; set; }
+  private IEnumerable<Booking> Bookings { get; set; } = [];
+  private List<BreadcrumbItem> BreadcrumbItems { get; set; } = [new BreadcrumbItem { Url = "/sessions", Text = "Sessions" }];
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    this.Session = await this.SessionApiClient.GetByIdAsync(
+      this.Id,
+      [new InclusionBuilder<Session>().Add(s => s.Activity).ThenAdd(a => a.LocalizedActivities).Build(),
+      new InclusionBuilder<Session>().Add(s => s.Trainer).ThenAdd(t => t!.LocalizedTrainers).Build()],
+      cancellationToken: cancellationToken
+    );
+
+    if (this.Session == null)
+    {
+      this.NavigationManager.NotFound();
+      return;
+    }
+
+    this.Bookings = await this.BookingApiClient.GetAllAsync(
+      new BookingFilter { Session = new SessionFilter { Id = new IntegerFilter { Equals = this.Id } } },
+      sort: "created",
+      limit: 1000,
+      inclusions: [new InclusionBuilder<Booking>().Add(b => b.User).Build()],
+      cancellationToken: cancellationToken
+    ) ?? Enumerable.Empty<Booking>();
+  }
+
+  private void OnBookingRowClick(Booking booking)
+  {
+    this.NavigationManager.NavigateToAdmin($"/users/{booking.User?.Id}");
+  }
+
+  private async Task CancelAsync(Booking booking)
+  {
+    if (!await this.Dialog.ShowAsync("Canceling booking", $"Cancel the booking of {booking.User?.Name}?"))
+      return;
+
+    if (await this.BookingApiClient.DeleteAsync(booking.Id))
+      await this.ReloadAsync();
+  }
+}

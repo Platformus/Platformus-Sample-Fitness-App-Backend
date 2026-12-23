@@ -1,0 +1,40 @@
+﻿@* The latest bookings: the member, the activity and the time of the session, and when the booking was made. The *@
+@* bookings are on the pages of their sessions, so there is no page with all of them.                            *@
+@using Platformus.Core.Admin.HomePageWidgets
+@inherits HomePageWidgetBase
+@inject IApiClient1K<int, Booking, BookingFilter> BookingApiClient
+@if (!IsHidden)
+{
+  <ListCard Title="Latest bookings" Icon="bookmark-check" IsLoaded="IsLoaded" IsEmpty="!Bookings.Any()">
+    @foreach (Booking booking in Bookings)
+    {
+      <ListItem Url="@($"/sessions/{booking.Session?.Id}")" Title="@booking.User?.Name" Text="@($"{booking.Session?.Activity?.Localized().Name} · {booking.Session?.Starts.ToLocalTime().ToString("ddd, d MMM, HH:mm")}")">
+        <Aside>@booking.Created.ToLocalTime().ToShortDateAndTimeString()</Aside>
+      </ListItem>
+    }
+  </ListCard>
+}
+
+@code {
+  private IEnumerable<Booking> Bookings { get; set; } = [];
+
+  /// <inheritdoc/>
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    if (!await this.IsAuthorizedAsync(Permissions.ContentView))
+    {
+      this.IsHidden = true;
+      return;
+    }
+
+    this.Bookings = await this.BookingApiClient.GetAllAsync(
+      sort: "-created",
+      limit: 10,
+      inclusions: [
+        new InclusionBuilder<Booking>().Add(b => b.User).Build(),
+        new InclusionBuilder<Booking>().Add(b => b.Session).ThenAdd(s => s!.Activity).ThenAdd(a => a!.LocalizedActivities).Build()
+      ],
+      cancellationToken: cancellationToken
+    ) ?? Enumerable.Empty<Booking>();
+  }
+}

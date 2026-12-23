@@ -1,0 +1,68 @@
+﻿@* The trainer: the name and the bio in each culture (the culture selector switches the localizable fields), the *@
+@* photo, and the position.                                                                                        *@
+@inherits PageBase
+@attribute [Authorize(Policy = Permissions.ContentManage)]
+@page "/trainers/create"
+@page "/trainers/{id:int}/edit"
+@inject IApiClient1K<int, Trainer, TrainerFilter> TrainerApiClient
+
+<PageTitle>@(Id == null ? "Create trainer" : "Edit trainer")</PageTitle>
+
+<Breadcrumb Items="BreadcrumbItems" />
+<Heading Text="@(Id == null ? "Create trainer" : "Edit trainer")">
+  <ContextActions>
+    <CultureSelector @bind-Culture="Culture" />
+  </ContextActions>
+</Heading>
+<LoadingContent IsLoaded="IsLoaded">
+  <PageForm Model="Trainer" OnValidSubmit="OnValidSubmit">
+    <TextField id="name" DisplayName="Name" Culture="Culture" @bind-Value="Trainer.Localized(Culture.Id!).Name" />
+    <TextField id="bio" DisplayName="Bio" Culture="Culture" IsMultiline="true" Rows="4" @bind-Value="Trainer.Localized(Culture.Id!).Bio" />
+    <ImageField id="photo" DisplayName="Photo" Folder="trainers" @bind-Value="Trainer.PhotoId" @bind-File="Trainer.Photo" />
+    <NumberField TValue="int" id="position" DisplayName="Position" @bind-Value="Trainer.Position" />
+    <Buttons>
+      <SaveButton />
+      <CancelButton Url="/trainers" />
+    </Buttons>
+  </PageForm>
+</LoadingContent>
+
+@code {
+  /// <summary>ID of the edited trainer, or null if a new one is created.</summary>
+  [Parameter] public int? Id { get; set; }
+
+  private Trainer Trainer { get; set; } = new();
+  private Culture Culture { get; set; } = CultureSelector.DefaultCulture;
+  private List<BreadcrumbItem> BreadcrumbItems { get; set; } = [new BreadcrumbItem { Url = "/trainers", Text = "Trainers" }];
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    if (this.Id == null) return;
+
+    Trainer? trainer = await this.TrainerApiClient.GetByIdAsync(
+      (int)this.Id,
+      [new InclusionBuilder<Trainer>().Add(t => t.LocalizedTrainers).Build(),
+      new InclusionBuilder<Trainer>().Add(t => t.Photo).ThenAdd(f => f.LocalizedFiles).Build()],
+      cancellationToken: cancellationToken
+    );
+
+    if (trainer == null)
+    {
+      this.NavigationManager.NotFound();
+      return;
+    }
+
+    this.Trainer = trainer;
+  }
+
+  private async Task OnValidSubmit()
+  {
+    ApiResult<Trainer> result = this.Id == null
+      ? await this.TrainerApiClient.PostAsync(this.Trainer)
+      : await this.TrainerApiClient.PutAsync(this.Trainer);
+
+    if (!result.IsSucceeded) return;
+
+    this.NavigationManager.NavigateToAdmin("/trainers");
+  }
+}

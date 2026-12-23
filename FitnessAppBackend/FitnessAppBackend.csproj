@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+    <PackageReference Include="Platformus.Content.Api" Version="6.0.0-beta1" />
+    <PackageReference Include="Platformus.Content.Api.OpenApi" Version="6.0.0-beta1" />
+    <PackageReference Include="Platformus.Core.Admin.Hosting" Version="6.0.0-beta1" />
+    <PackageReference Include="Platformus.Core.Api" Version="6.0.0-beta1" />
+    <PackageReference Include="Platformus.Core.Api.OpenApi" Version="6.0.0-beta1" />
+    <PackageReference Include="Platformus.Files" Version="6.0.0-beta1" />
+    <PackageReference Include="Platformus.Installation.Api" Version="6.0.0-beta1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FitnessAppBackend.Admin\FitnessAppBackend.Admin.csproj" />
+    <ProjectReference Include="..\FitnessAppBackend.Api.Dto\FitnessAppBackend.Api.Dto.csproj" />
+  </ItemGroup>
+
+</Project>

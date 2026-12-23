@@ -1,0 +1,85 @@
+﻿# The API of the mobile app of the fitness studio, step by step (run the requests one by one in Visual Studio, Rider, or
+# VS Code with the REST Client extension). The member "member@platformus.net" with the bookings is created on the first
+# start (see ContentSeeder.cs).
+
+@host = http://localhost:5204
+
+### The schedule is public: the sessions of the week with the activities and the trainers
+GET {{host}}/api/v1/sessions?starts.from={{$datetime iso8601}}&sort=starts&limit=20&include=activity.localizedactivities,trainer.localizedtrainers
+
+### The activities
+GET {{host}}/api/v1/activities?sort=position&include=localizedactivities
+
+### The trainers
+GET {{host}}/api/v1/trainers?sort=position&include=localizedtrainers,photo
+
+### The simple content is the objects of the classes: the announcements, the pinned first, in Ukrainian
+GET {{host}}/api/v1/objects/announcements?sort=-ispinned,-created&culture=uk
+
+### The FAQ
+GET {{host}}/api/v1/objects/faq?sort=position&culture=en
+
+### The memberships (the prices)
+GET {{host}}/api/v1/objects/memberships?sort=position&culture=en
+
+### The studio info (the address, the phone, the opening hours)
+GET {{host}}/api/v1/objects/studio-info?culture=en
+
+### Sign up: a new member gets the tokens at once
+# @name signUp
+POST {{host}}/api/v1/sign-up
+Content-Type: application/json
+
+{
+  "name": "Taras",
+  "email": "taras@example.com",
+  "password": "Taras123!"
+}
+
+### Or sign in (the standard endpoint of Platformus)
+# @name signIn
+POST {{host}}/api/v1/access-tokens
+Content-Type: application/json
+
+{
+  "identifier": "member@platformus.net",
+  "secret": "Member123!"
+}
+
+### The profile of the member
+GET {{host}}/api/v1/profile
+Authorization: Bearer {{signIn.response.body.id}}
+
+### My schedule: only the own bookings, with the sessions
+GET {{host}}/api/v1/bookings?include=session.activity.localizedactivities&sort=-created
+Authorization: Bearer {{signIn.response.body.id}}
+
+### Book a place in a session (a future one that isn't booked yet, e.g. from the end of the schedule)
+# @name booking
+POST {{host}}/api/v1/bookings
+Content-Type: application/json
+Authorization: Bearer {{signIn.response.body.id}}
+
+{
+  "session": { "id": 30 }
+}
+
+### Cancel the booking
+DELETE {{host}}/api/v1/bookings/{{booking.response.body.id}}
+Authorization: Bearer {{signIn.response.body.id}}
+
+### Refresh the access token when it expires
+POST {{host}}/api/v1/access-tokens
+Content-Type: application/json
+
+{
+  "refreshToken": "{{signIn.response.body.refreshToken}}"
+}
+
+### Sign out (revoke the refresh token)
+POST {{host}}/api/v1/access-tokens/revoke
+Content-Type: application/json
+
+{
+  "refreshToken": "{{signIn.response.body.refreshToken}}"
+}

@@ -1,0 +1,66 @@
+﻿@* The activities by their positions: the color in the schedule of the app, the name, and the usual duration. *@
+@inherits ListPageBase<int, Activity, ActivityFilter>
+@attribute [Authorize(Policy = Permissions.ContentView)]
+@page "/activities"
+
+<PageTitle>Activities</PageTitle>
+
+<Heading Text="Activities">
+  <ContextActions>
+    <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+      <CreateActionButton Text="Create activity" Url="/activities/create" />
+    </AuthorizeView>
+  </ContextActions>
+</Heading>
+<LoadingContent IsLoaded="IsLoaded">
+  <Table TItem="Activity" IsSelectable="CanManage" Items="Activities" Sort="position" OnRowClick="OnRowClick">
+    <TableColumns>
+      <TableColumn Title="Name">
+        <CellTemplate>
+          <span class="d-inline-block me-2 rounded-circle" style="width: 0.75rem; height: 0.75rem; background-color: @context.Color;"></span>@context.Localized().Name
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Duration, min">
+        <CellTemplate>
+          @context.Duration
+        </CellTemplate>
+      </TableColumn>
+      <TableColumn Title="Position" SortingPropertyPath="position">
+        <CellTemplate>
+          @context.Position
+        </CellTemplate>
+      </TableColumn>
+      <ButtonsTableColumn>
+        <AuthorizeView Policy="@Permissions.ContentManage" Context="authorization">
+          <EditActionButton Size="ButtonSize.Small" IsIconOnly="true" Url="@($"/activities/{context.Id}/edit")" />
+          <DeleteActionButton Size="ButtonSize.Small" IsIconOnly="true" OnClick="() => DeleteAsync(context.Id)" />
+        </AuthorizeView>
+      </ButtonsTableColumn>
+    </TableColumns>
+    <BulkActions Context="selectedItems">
+      <DeleteActionButton Size="ButtonSize.Small" OnClick="() => DeleteAsync(selectedItems, i => i.Id)" />
+    </BulkActions>
+  </Table>
+</LoadingContent>
+
+<ConfirmDialog @ref="Dialog" />
+
+@code {
+  private bool CanManage { get; set; }
+  private IPagedEnumerable<Activity>? Activities { get; set; }
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    this.CanManage = await this.IsAuthorizedAsync(Permissions.ContentManage);
+    this.Activities = await this.ApiClient.GetAllAsync(
+      this.FilterMapper.Map<ActivityFilter>(), this.Sort ?? "position", this.Offset, this.Limit,
+      [new InclusionBuilder<Activity>().Add(c => c.LocalizedActivities).Build()],
+      cancellationToken
+    );
+  }
+
+  private void OnRowClick(Activity activity)
+  {
+    this.NavigationManager.NavigateToAdmin($"/activities/{activity.Id}/edit");
+  }
+}

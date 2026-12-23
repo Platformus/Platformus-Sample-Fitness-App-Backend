@@ -1,0 +1,104 @@
+﻿@* The session: the activity, the trainer, the start time (in the time zone of the browser, it's stored in UTC), the *@
+@* duration (the usual one of the activity for a new session), and the number of places. The booked places are kept  *@
+@* by the bookings.                                                                                                   *@
+@inherits PageBase
+@attribute [Authorize(Policy = Permissions.ContentManage)]
+@page "/sessions/create"
+@page "/sessions/{id:int}/edit"
+@inject IApiClient1K<int, Session, SessionFilter> SessionApiClient
+@inject IApiClient1K<int, Activity, ActivityFilter> ActivityApiClient
+@inject IApiClient1K<int, Trainer, TrainerFilter> TrainerApiClient
+
+<PageTitle>@(Id == null ? "Create session" : "Edit session")</PageTitle>
+
+<Breadcrumb Items="BreadcrumbItems" />
+<Heading Text="@(Id == null ? "Create session" : "Edit session")" />
+<LoadingContent IsLoaded="IsLoaded">
+  <PageForm Model="Session" OnValidSubmit="OnValidSubmit">
+    <SelectField TValue="int?" id="activity" DisplayName="Activity" ValidationFor="() => Session.Activity" @bind-Value="ActivityId">
+      @foreach (Activity activity in Activities)
+      {
+        <SelectOption Value="@activity.Id" Text="@activity.Localized().Name" />
+      }
+    </SelectField>
+    <SelectField TValue="int?" id="trainer" DisplayName="Trainer" @bind-Value="TrainerId">
+      @foreach (Trainer trainer in Trainers)
+      {
+        <SelectOption Value="@trainer.Id" Text="@trainer.Localized().Name" />
+      }
+    </SelectField>
+    <DateField id="starts" DisplayName="Starts" Type="InputDateType.DateTimeLocal" @bind-Value="Starts" />
+    <NumberField TValue="int" id="duration" DisplayName="Duration, min" @bind-Value="Session.Duration" />
+    <NumberField TValue="int" id="capacity" DisplayName="Places" @bind-Value="Session.Capacity" />
+    <Buttons>
+      <SaveButton />
+      <CancelButton Url="/sessions" />
+    </Buttons>
+  </PageForm>
+</LoadingContent>
+
+@code {
+  /// <summary>ID of the edited session, or null if a new one is created.</summary>
+  [Parameter] public int? Id { get; set; }
+
+  private Session Session { get; set; } = new() { Starts = DateTime.UtcNow.Date.AddDays(1).AddHours(7), Capacity = 15 };
+  private IEnumerable<Activity> Activities { get; set; } = [];
+  private IEnumerable<Trainer> Trainers { get; set; } = [];
+  private List<BreadcrumbItem> BreadcrumbItems { get; set; } = [new BreadcrumbItem { Url = "/sessions", Text = "Sessions" }];
+
+  // The activity and the trainer are the references (the DTOs), the drop-downs select them by the IDs. A new session
+  // gets the usual duration of the activity.
+  private int? ActivityId
+  {
+    get => this.Session.Activity?.Id;
+    set
+    {
+      this.Session.Activity = value == null ? null : new Activity { Id = (int)value };
+
+      if (this.Id == null && value != null)
+        this.Session.Duration = this.Activities.FirstOrDefault(a => a.Id == value)?.Duration ?? this.Session.Duration;
+    }
+  }
+
+  private int? TrainerId
+  {
+    get => this.Session.Trainer?.Id;
+    set => this.Session.Trainer = value == null ? null : new Trainer { Id = (int)value };
+  }
+
+  // The time is edited in the time zone of the browser and stored in UTC.
+  private DateTime? Starts
+  {
+    get => this.Session.Starts.ToLocalTime();
+    set => this.Session.Starts = value == null ? default : DateTime.SpecifyKind(value.Value, DateTimeKind.Local).ToUniversalTime();
+  }
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    this.Activities = await this.ActivityApiClient.GetAllAsync(sort: "position", limit: 1000, inclusions: [new InclusionBuilder<Activity>().Add(a => a.LocalizedActivities).Build()], cancellationToken: cancellationToken) ?? Enumerable.Empty<Activity>();
+    this.Trainers = await this.TrainerApiClient.GetAllAsync(sort: "position", limit: 1000, inclusions: [new InclusionBuilder<Trainer>().Add(t => t.LocalizedTrainers).Build()], cancellationToken: cancellationToken) ?? Enumerable.Empty<Trainer>();
+
+    if (this.Id == null) return;
+
+    Session? session = await this.SessionApiClient.GetByIdAsync((int)this.Id, cancellationToken: cancellationToken);
+
+    if (session == null)
+    {
+      this.NavigationManager.NotFound();
+      return;
+    }
+
+    this.Session = session;
+  }
+
+  private async Task OnValidSubmit()
+  {
+    ApiResult<Session> result = this.Id == null
+      ? await this.SessionApiClient.PostAsync(this.Session)
+      : await this.SessionApiClient.PutAsync(this.Session);
+
+    if (!result.IsSucceeded) return;
+
+    this.NavigationManager.NavigateToAdmin("/sessions");
+  }
+}

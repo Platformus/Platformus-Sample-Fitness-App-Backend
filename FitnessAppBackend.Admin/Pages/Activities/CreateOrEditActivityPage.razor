@@ -1,0 +1,64 @@
+﻿@* The activity: the name and the description in each culture (the culture selector switches the localizable      *@
+@* fields), the color in the schedule of the app, the usual duration of the sessions, and the position.             *@
+@inherits PageBase
+@attribute [Authorize(Policy = Permissions.ContentManage)]
+@page "/activities/create"
+@page "/activities/{id:int}/edit"
+@inject IApiClient1K<int, Activity, ActivityFilter> ActivityApiClient
+
+<PageTitle>@(Id == null ? "Create activity" : "Edit activity")</PageTitle>
+
+<Breadcrumb Items="BreadcrumbItems" />
+<Heading Text="@(Id == null ? "Create activity" : "Edit activity")">
+  <ContextActions>
+    <CultureSelector @bind-Culture="Culture" />
+  </ContextActions>
+</Heading>
+<LoadingContent IsLoaded="IsLoaded">
+  <PageForm Model="Activity" OnValidSubmit="OnValidSubmit">
+    <TextField id="name" DisplayName="Name" Culture="Culture" @bind-Value="Activity.Localized(Culture.Id!).Name" />
+    <TextField id="description" DisplayName="Description" Culture="Culture" IsMultiline="true" Rows="3" @bind-Value="Activity.Localized(Culture.Id!).Description" />
+    <TextField id="color" DisplayName="Color (e.g. #2E9E6B)" @bind-Value="Activity.Color" />
+    <NumberField TValue="int" id="duration" DisplayName="Duration, min" @bind-Value="Activity.Duration" />
+    <NumberField TValue="int" id="position" DisplayName="Position" @bind-Value="Activity.Position" />
+    <Buttons>
+      <SaveButton />
+      <CancelButton Url="/activities" />
+    </Buttons>
+  </PageForm>
+</LoadingContent>
+
+@code {
+  /// <summary>ID of the edited activity, or null if a new one is created.</summary>
+  [Parameter] public int? Id { get; set; }
+
+  private Activity Activity { get; set; } = new() { Color = "#2E9E6B", Duration = 60 };
+  private Culture Culture { get; set; } = CultureSelector.DefaultCulture;
+  private List<BreadcrumbItem> BreadcrumbItems { get; set; } = [new BreadcrumbItem { Url = "/activities", Text = "Activities" }];
+
+  protected override async Task LoadAsync(CancellationToken cancellationToken)
+  {
+    if (this.Id == null) return;
+
+    Activity? activity = await this.ActivityApiClient.GetByIdAsync((int)this.Id, [new InclusionBuilder<Activity>().Add(c => c.LocalizedActivities).Build()], cancellationToken: cancellationToken);
+
+    if (activity == null)
+    {
+      this.NavigationManager.NotFound();
+      return;
+    }
+
+    this.Activity = activity;
+  }
+
+  private async Task OnValidSubmit()
+  {
+    ApiResult<Activity> result = this.Id == null
+      ? await this.ActivityApiClient.PostAsync(this.Activity)
+      : await this.ActivityApiClient.PutAsync(this.Activity);
+
+    if (!result.IsSucceeded) return;
+
+    this.NavigationManager.NavigateToAdmin("/activities");
+  }
+}

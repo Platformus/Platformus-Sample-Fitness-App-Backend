@@ -8,6 +8,9 @@ the FAQ, the memberships (the prices), and the studio info too. The content is i
 The mobile app itself isn't here: the requests it makes are in
 [`FitnessAppBackend.http`](FitnessAppBackend/FitnessAppBackend.http).
 
+**[Live demo](https://fitness-app-backend-demo.platformus.net/)** · [Admin panel](https://fitness-app-backend-demo.platformus.net/admin) (log in as `admin@platformus.net` with the password
+`Platformus123!`). Feel free to change anything there, the content is reset regularly.
+
 ![The documentation of the API](images/api.png)
 
 ## What It Shows
